@@ -1,0 +1,9 @@
+# 本地测试产物
+test_*.py
+*_test_result.json
+storage-*.png
+file-*.png
+preview-*.png
+preview2.png
+Thumbs.db
+.DS_Store

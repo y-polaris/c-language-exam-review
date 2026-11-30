@@ -1,0 +1,538 @@
+(function () {
+  const T = window.TOPICS;
+
+  T.push(
+    /* ==================== 文件输入输出 ==================== */
+    {
+      id: 'file-open-close',
+      category: '文件输入输出',
+      title: '文件指针、fopen 与 fclose',
+      tags: ['文件', 'FILE', 'fopen', 'fclose', '文件指针'],
+      level: 3,
+      desc: '文件操作有固定的四步：打开、检查是否成功、读或写、关闭。FILE * 是文件指针，所有文件函数都要通过它操作文件。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">固定四步</span>
+    <h3>文件操作的通用流程</h3>
+  </div>
+  <div class="file-flow">
+    <div class="flow-step"><b>1</b><span>fopen 打开</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><b>2</b><span>检查 NULL</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><b>3</b><span>读 / 写</span></div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step"><b>4</b><span>fclose 关闭</span></div>
+  </div>
+  <div class="callout"><strong>最重要：</strong>fopen 后必须判断是否为 NULL，结束前必须 fclose。忘记关闭可能导致数据没有真正写入磁盘。</div>
+</div>`,
+      code: `#include <stdio.h>
+
+int main(void) {
+    FILE *fp = fopen("demo.txt", "w");
+    if (fp == NULL) {
+        perror("fopen");
+        return 1;
+    }
+
+    fputs("Hello, file!\\n", fp);
+
+    if (fclose(fp) != 0) {
+        perror("fclose");
+        return 1;
+    }
+    return 0;
+}`,
+      tips: [
+        '`FILE *` 是文件指针，打开、读写、关闭都要用它。',
+        '`fopen` 失败返回 NULL，必须判断；`perror` 可以输出失败原因。',
+        '`fclose` 成功返回 0，失败返回 EOF；关闭后不要再读写该文件。',
+        '相对路径是相对于程序运行目录，不是相对于 .c 源文件所在目录。'
+      ]
+    },
+    {
+      id: 'file-modes',
+      category: '文件输入输出',
+      title: '文件打开模式：r / w / a / +',
+      tags: ['fopen', '模式', 'r', 'w', 'a', '追加', '二进制'],
+      level: 3,
+      desc: 'r 只读、w 清空重写、a 追加；加 + 表示可读可写，加 b 表示二进制模式。选错模式可能清空原文件。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">模式速查</span>
+    <h3>r / w / a 到底有什么区别？</h3>
+  </div>
+  <div class="size-table-wrap">
+    <table class="size-table">
+      <thead>
+        <tr><th>模式</th><th>含义</th><th>文件必须存在</th><th>说明</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>"r"</td><td>只读</td><td>是</td><td>从开头读，不能写</td></tr>
+        <tr><td>"w"</td><td>只写</td><td>否，自动创建</td><td>清空原内容，从开头写</td></tr>
+        <tr><td>"a"</td><td>追加</td><td>否，自动创建</td><td>总是写到文件末尾</td></tr>
+        <tr><td>"r+"</td><td>读写</td><td>是</td><td>从开头读写，不清空</td></tr>
+        <tr><td>"w+"</td><td>读写</td><td>否，自动创建</td><td>清空原内容，可读写</td></tr>
+        <tr><td>"a+"</td><td>读写</td><td>否，自动创建</td><td>读从开头，写总是末尾</td></tr>
+        <tr><td>"rb" / "wb" / "ab"</td><td>二进制</td><td>同上</td><td>不做换行转换，Windows 下常用</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn"><strong>危险模式：</strong>"w" 会清空原文件。只想在末尾追加内容时用 "a"，不要用 "w"。</div>
+</div>`,
+      code: `FILE *fp = fopen("score.txt", "a");   // 追加，不存在则创建
+if (fp == NULL) {
+    perror("fopen");
+    return 1;
+}
+
+fprintf(fp, "%s %d\\n", "Tom", 90);
+fclose(fp);`,
+      tips: [
+        '`"w"` 会截断文件：只要打开成功，原内容就没了，哪怕后面什么都不写。',
+        '`"a"` 是追加模式，写入位置永远在文件末尾，即使中途用了 fseek。',
+        '加 `+` 表示同时可读可写，例如 `"r+"` 可读可写且不清空原文件。',
+        '`b` 表示二进制模式；Windows 下文本模式会把 `\\n` 转成 `\\r\\n`，二进制模式不会。',
+        '`+` 模式在读写切换时，通常要先 `fseek` 或 `fflush`，否则可能读到旧缓冲区或写入位置不符合预期。'
+      ]
+    },
+    {
+      id: 'file-char-io',
+      category: '文件输入输出',
+      title: '字符读写：fgetc 与 fputc',
+      tags: ['fgetc', 'fputc', '字符', 'EOF', '文件复制'],
+      level: 3,
+      desc: '一次读写一个字符，适合逐字符处理、统计和文本复制。fgetc 返回 int，必须用 int 接收才能正确判断 EOF。',
+      code: `#include <stdio.h>
+
+int main(void) {
+    FILE *in = fopen("in.txt", "r");
+    FILE *out = fopen("out.txt", "w");
+    if (in == NULL || out == NULL) {
+        perror("fopen");
+        if (in) fclose(in);
+        if (out) fclose(out);
+        return 1;
+    }
+
+    int ch;
+    while ((ch = fgetc(in)) != EOF) {
+        fputc(ch, out);
+    }
+
+    fclose(in);
+    fclose(out);
+    return 0;
+}`,
+      tips: [
+        '`fgetc` 返回 int，不要用 char 接收；char 可能是无符号的，永远等不到 EOF。',
+        '`fputc(ch, fp)` 一次写一个字符，返回值是写入的字符或 EOF。',
+        'EOF 是一个负的 int 常量，通常是 -1，不是文件里的某个字符。',
+        '处理图片、压缩包等二进制文件时，模式要用 `"rb"` 和 `"wb"`。'
+      ]
+    },
+    {
+      id: 'file-line-io',
+      category: '文件输入输出',
+      title: '字符串读写：fgets 与 fputs',
+      tags: ['fgets', 'fputs', '按行读取', '字符串', '换行'],
+      level: 3,
+      desc: 'fgets 按行读取，最多读 n-1 个字符，并自动补 \\0；它会保留换行符。fputs 写入字符串，但不会自动加换行。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">三个细节</span>
+    <h3>fgets 的读入规则</h3>
+  </div>
+  <div class="callout">
+    <strong>1.</strong> 最多读 n-1 个字符，最后补 '\\0'；<br>
+    <strong>2.</strong> 遇到换行就读入并保留；<br>
+    <strong>3.</strong> 文件结束或出错时返回 NULL。
+  </div>
+</div>`,
+      code: `char line[256];
+
+// 按行读取并输出
+while (fgets(line, sizeof(line), fp) != NULL) {
+    printf("%s", line);          // line 里自带换行符
+}
+
+// 写入字符串
+fputs("第一行\\n", fp);
+fputs("第二行\\n", fp);          // fputs 不会自动加换行`,
+      tips: [
+        '`fgets(buf, n, fp)` 最多读 n-1 个字符，第 n 个位置放 `\\0`。',
+        '`fgets` 会保留行末的换行符；不想要换行可以手动把 `\\n` 改成 `\\0`。',
+        '`fputs` 不会自动追加换行；`puts` 会自动加换行，但输出到标准输出。',
+        '绝对不要用 `gets`，它不检查缓冲区大小，已经不再安全。'
+      ]
+    },
+    {
+      id: 'file-format-io',
+      category: '文件输入输出',
+      title: '格式化读写：fprintf 与 fscanf',
+      tags: ['fprintf', 'fscanf', '格式化', '文本文件', '%lf'],
+      level: 3,
+      desc: 'fprintf 像 printf 一样把格式化的文本写入文件；fscanf 像 scanf 一样从文件读。适合保存看得懂的文本数据。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">格式符</span>
+    <h3>fprintf / fscanf 常用格式</h3>
+  </div>
+  <div class="size-table-wrap">
+    <table class="size-table">
+      <thead>
+        <tr><th>类型</th><th>printf / fprintf</th><th>scanf / fscanf</th><th>备注</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>int</td><td>%d</td><td>%d</td><td>最常用</td></tr>
+        <tr><td>long</td><td>%ld</td><td>%ld</td><td>Windows 64 位仍是 4 字节</td></tr>
+        <tr><td>long long</td><td>%lld</td><td>%lld</td><td>64 位整数</td></tr>
+        <tr><td>float</td><td>%f</td><td>%f</td><td>scanf 读 float 用 %f</td></tr>
+        <tr class="highlight"><td>double</td><td>%f</td><td>%lf</td><td>printf 用 %f，scanf 用 %lf</td></tr>
+        <tr><td>char</td><td>%c</td><td>%c</td><td>读单个字符</td></tr>
+        <tr><td>字符串</td><td>%s</td><td>%s</td><td>遇到空白停止</td></tr>
+        <tr><td>size_t</td><td>%zu</td><td>%zu</td><td>sizeof 的返回类型</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><strong>易错：</strong>double 的输出用 %f，输入用 %lf；float 输入输出都用 %f。</div>
+</div>`,
+      code: `#include <stdio.h>
+
+int main(void) {
+    FILE *fp = fopen("data.txt", "w");
+    if (!fp) { perror("fopen"); return 1; }
+
+    fprintf(fp, "%d %s %.2f\\n", 1, "Tom", 92.5);
+    fprintf(fp, "%d %s %.2f\\n", 2, "Jerry", 88.0);
+    fclose(fp);
+
+    fp = fopen("data.txt", "r");
+    if (!fp) { perror("fopen"); return 1; }
+
+    int id;
+    char name[32];
+    double score;
+    while (fscanf(fp, "%d %s %lf", &id, name, &score) == 3) {
+        printf("%d %s %.1f\\n", id, name, score);
+    }
+    fclose(fp);
+    return 0;
+}`,
+      tips: [
+        '`fscanf` 返回成功匹配的项数；本例中读到 3 项才继续处理。',
+        'scanf / fscanf 读 double 必须用 `%lf`；printf / fprintf 输出 double 用 `%f`。',
+        '`%s` 遇到空格就停止，不能读带空格的姓名；需要整行时用 `fgets`。',
+        '写入和读取的格式必须匹配，否则会读错或提前结束。'
+      ]
+    },
+    {
+      id: 'file-binary-io',
+      category: '文件输入输出',
+      title: '二进制块读写：fread 与 fwrite',
+      tags: ['fread', 'fwrite', '二进制', '结构体', 'rb', 'wb'],
+      level: 3,
+      desc: 'fread / fwrite 按“块”读写原始字节，适合结构体、数组、图片等二进制数据。参数顺序是：指针、每块大小、块数、文件指针。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">两种视角</span>
+    <h3>文本文件 vs 二进制文件</h3>
+  </div>
+  <div class="unit-compare">
+    <div class="compare-card"><h4>文本模式</h4><p><b>fprintf / fscanf / fgets</b><br>人能直接看懂；Windows 下换行会转换；适合 .txt、.csv。</p></div>
+    <div class="compare-card"><h4>二进制模式</h4><p><b>fread / fwrite</b><br>按原始字节读写；不做换行转换；适合图片、结构体数据。</p></div>
+  </div>
+  <div class="callout"><strong>记忆：</strong>要“看得懂”用文本模式，要“原样保存”用二进制模式。</div>
+</div>`,
+      code: `#include <stdio.h>
+
+typedef struct {
+    int id;
+    char name[20];
+    double score;
+} Student;
+
+int main(void) {
+    Student s = {1, "Tom", 92.5};
+
+    FILE *fp = fopen("student.dat", "wb");
+    if (!fp) { perror("fopen"); return 1; }
+    fwrite(&s, sizeof(Student), 1, fp);
+    fclose(fp);
+
+    Student t;
+    fp = fopen("student.dat", "rb");
+    if (!fp) { perror("fopen"); return 1; }
+    size_t n = fread(&t, sizeof(Student), 1, fp);
+    fclose(fp);
+
+    if (n == 1)
+        printf("%d %s %.1f\\n", t.id, t.name, t.score);
+    return 0;
+}`,
+      tips: [
+        '`fwrite(ptr, size, count, fp)` 返回成功写入的块数；`fread` 返回成功读到的块数。',
+        '二进制模式用 `"wb"` / `"rb"`，避免 Windows 下的换行转换。',
+        '`sizeof(Student)` 可能包含内存对齐填充，所以结构体文件会比成员之和更大。',
+        '直接把结构体按二进制写入，换编译器或平台后可能读不出来，不适合跨平台交换。'
+      ]
+    },
+  );
+
+  T.push(
+    {
+      id: 'file-position',
+      category: '文件输入输出',
+      title: '文件定位：fseek、ftell 与 rewind',
+      tags: ['fseek', 'ftell', 'rewind', 'SEEK_SET', 'SEEK_CUR', 'SEEK_END', '文件大小'],
+      level: 2,
+      desc: '文件内部有一个“位置指针”。fseek 移动到指定位置，ftell 返回当前位置，rewind 回到文件开头。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">三个起点</span>
+    <h3>fseek 的 whence 参数</h3>
+  </div>
+  <div class="seek-grid">
+    <div class="formula-card"><span>文件开头</span><b>SEEK_SET</b></div>
+    <div class="formula-card"><span>当前位置</span><b>SEEK_CUR</b></div>
+    <div class="formula-card"><span>文件末尾</span><b>SEEK_END</b></div>
+  </div>
+  <div class="callout">求文件大小：<code>fseek(fp, 0, SEEK_END); long size = ftell(fp); rewind(fp);</code></div>
+</div>`,
+      code: `#include <stdio.h>
+
+// 1) 求文件大小
+fseek(fp, 0, SEEK_END);
+long size = ftell(fp);
+rewind(fp);
+printf("size = %ld bytes\\n", size);
+
+// 2) 定位到第 i 条记录（假设 Student 已定义）
+fseek(fp, (long)i * sizeof(Student), SEEK_SET);
+fread(&s, sizeof(Student), 1, fp);
+
+// 3) 从当前位置往后移动 10 个字节
+fseek(fp, 10, SEEK_CUR);`,
+      tips: [
+        '`fseek(fp, offset, whence)`：offset 是偏移量，whence 决定从哪个位置开始算。',
+        '`ftell(fp)` 返回当前位置，失败时返回 -1；求文件大小时常用于 SEEK_END。',
+        '`rewind(fp)` 回到文件开头，并清除错误标志。',
+        '文本模式下不要随意用字节偏移定位；二进制模式（rb）定位更可靠。',
+        '大文件超过 2GB 时，long 可能不够用，Windows 可用 `_fseeki64` / `_ftelli64`。'
+      ]
+    },
+    {
+      id: 'file-eof',
+      category: '文件输入输出',
+      title: 'EOF 与 feof 的正确用法',
+      tags: ['EOF', 'feof', 'ferror', '文件结束'],
+      level: 3,
+      desc: '不要用 while (!feof(fp)) 控制循环。feof 只有在读操作碰到文件尾之后才变真，容易多处理一次。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">正确姿势</span>
+    <h3>用读函数的返回值判断结束</h3>
+  </div>
+  <div class="unit-compare">
+    <div class="compare-card"><h4>推荐</h4><p><b>while ((ch = fgetc(fp)) != EOF)</b><br>读到什么就处理什么，最可靠。</p></div>
+    <div class="compare-card"><h4>不推荐</h4><p><b>while (!feof(fp))</b><br>feof 只有在读到文件尾之后才变真，可能多执行一次。</p></div>
+  </div>
+  <div class="callout warn"><strong>记住：</strong>feof 表示“已经读到文件尾”，不是“文件还有内容”。</div>
+</div>`,
+      code: `// 推荐：用读函数的返回值判断
+int ch;
+while ((ch = fgetc(fp)) != EOF) {
+    putchar(ch);
+}
+
+// 不推荐：用 feof 控制循环
+while (!feof(fp)) {
+    int ch = fgetc(fp);
+    // 最后一次读到 EOF 后，循环体还可能再执行一次
+}`,
+      tips: [
+        '`feof(fp)` 只有在一次读操作失败并碰到文件尾之后才返回真。',
+        '文本读取常用 `fgetc` 的返回值判断；块读取用 `fread` 返回的块数判断。',
+        '`ferror(fp)` 用来判断是否发生读错误；feof 只表示文件结束，不表示出错。',
+        '`EOF` 通常是 -1，必须用 int 接收 fgetc 的返回值。'
+      ]
+    },
+    {
+      id: 'file-count',
+      category: '文件输入输出',
+      title: '统计文件字符、行、单词',
+      tags: ['统计', '字符', '行数', '单词', 'fgetc', '文件'],
+      level: 2,
+      desc: '逐字符读取文件，同时统计字符数、行数和单词数。注意最后一行可能没有换行符。',
+      code: `#include <stdio.h>
+#include <ctype.h>
+
+int main(void) {
+    FILE *fp = fopen("data.txt", "r");
+    if (!fp) { perror("fopen"); return 1; }
+
+    int ch, last = 0;
+    int chars = 0, lines = 0, words = 0, inWord = 0;
+
+    while ((ch = fgetc(fp)) != EOF) {
+        chars++;
+        if (ch == '\\n') lines++;
+
+        if (isspace(ch)) {
+            inWord = 0;
+        } else if (!inWord) {
+            words++;
+            inWord = 1;
+        }
+        last = ch;
+    }
+
+    if (chars > 0 && last != '\\n') lines++;   // 最后一行没有换行
+
+    fclose(fp);
+    printf("chars=%d lines=%d words=%d\\n", chars, lines, words);
+    return 0;
+}`,
+      tips: [
+        '`isspace` 包括空格、制表符、换行符等空白字符。',
+        '`inWord` 状态用于避免连续多个空格被统计成多个单词。',
+        '行数通常统计换行符的个数；最后一行没有换行时要额外加 1。',
+        '`chars` 包含换行符；如果题目要求“可见字符”，需要过滤空白字符。'
+      ]
+    },
+    {
+      id: 'file-copy',
+      category: '文件输入输出',
+      title: '文件复制（二进制安全）',
+      tags: ['文件复制', 'fread', 'fwrite', '缓冲区', '二进制'],
+      level: 3,
+      desc: '用固定大小的缓冲区循环读取、写入，既能复制文本文件，也能复制图片、压缩包等二进制文件。',
+      code: `#include <stdio.h>
+
+int main(void) {
+    FILE *in = fopen("source.bin", "rb");
+    FILE *out = fopen("target.bin", "wb");
+    if (!in || !out) {
+        perror("fopen");
+        if (in) fclose(in);
+        if (out) fclose(out);
+        return 1;
+    }
+
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+        if (fwrite(buf, 1, n, out) != n) {
+            perror("fwrite");
+            fclose(in);
+            fclose(out);
+            return 1;
+        }
+    }
+
+    if (ferror(in)) perror("fread");
+
+    fclose(in);
+    fclose(out);
+    return 0;
+}`,
+      tips: [
+        '`fread(buf, 1, sizeof(buf), in)` 每次最多读一个缓冲区大小的字节。',
+        '`fwrite` 的返回值必须等于 n，否则说明写入不完整。',
+        '用 `rb` / `wb` 复制二进制文件，避免 Windows 把换行符转换掉。',
+        '缓冲区常用 4KB 或 8KB；缓冲区越大，读写次数越少。',
+        '循环结束后用 `ferror(in)` 判断是正常结束还是读错误。'
+      ]
+    },
+    {
+      id: 'file-struct',
+      category: '文件输入输出',
+      title: '结构体数组文件读写',
+      tags: ['结构体', 'fread', 'fwrite', '数组', '学生成绩'],
+      level: 3,
+      desc: '把结构体数组整体写入二进制文件，再整体读回，是学生成绩管理、通讯录等综合题的常用写法。',
+      code: `#include <stdio.h>
+
+typedef struct {
+    int id;
+    char name[20];
+    double score;
+} Student;
+
+int main(void) {
+    Student a[3] = {
+        {1, "Tom", 92.5},
+        {2, "Jerry", 88.0},
+        {3, "Alice", 95.5}
+    };
+
+    FILE *fp = fopen("students.dat", "wb");
+    if (!fp) { perror("fopen"); return 1; }
+
+    size_t written = fwrite(a, sizeof(Student), 3, fp);
+    fclose(fp);
+    printf("written = %zu\\n", written);
+
+    Student b[3];
+    fp = fopen("students.dat", "rb");
+    if (!fp) { perror("fopen"); return 1; }
+
+    size_t readCount = fread(b, sizeof(Student), 3, fp);
+    fclose(fp);
+
+    for (size_t i = 0; i < readCount; i++)
+        printf("%d %s %.1f\\n", b[i].id, b[i].name, b[i].score);
+
+    return 0;
+}`,
+      tips: [
+        '`fwrite(数组名, sizeof(Student), 3, fp)` 一次写入 3 条记录。',
+        '`fread` 返回实际读到的块数，要用它控制输出，不要假设一定读满。',
+        '结构体二进制文件中可能包含对齐填充，文件大小不等于成员大小简单相加。',
+        '需要跨平台或给人看时，用 `fprintf` / `fscanf` 写成文本格式更稳妥。'
+      ]
+    },
+    {
+      id: 'file-xor',
+      category: '文件输入输出',
+      title: '文件加密与解密（异或）',
+      tags: ['异或', '加密', '解密', '文件', '二进制'],
+      level: 2,
+      desc: '把每个字节与同一个密钥异或，加密后再异或一次就能恢复原文。这是文件 I/O 章节常见的综合练习。',
+      code: `#include <stdio.h>
+
+void xorFile(const char *inName, const char *outName,
+             unsigned char key) {
+    FILE *in = fopen(inName, "rb");
+    FILE *out = fopen(outName, "wb");
+    if (!in || !out) {
+        perror("fopen");
+        if (in) fclose(in);
+        if (out) fclose(out);
+        return;
+    }
+
+    int ch;
+    while ((ch = fgetc(in)) != EOF)
+        fputc(ch ^ key, out);
+
+    fclose(in);
+    fclose(out);
+}
+
+int main(void) {
+    xorFile("plain.txt", "secret.bin", 0x5A);
+    xorFile("secret.bin", "restored.txt", 0x5A);
+    return 0;
+}`,
+      tips: [
+        '异或两次使用同一个密钥，数据就会恢复：`(x ^ k) ^ k == x`。',
+        '处理任意文件时用 `"rb"` / `"wb"`，避免文本模式的换行转换。',
+        'key 取 0~255；key 为 0 时相当于不加密。',
+        '`fgetc` 返回 int，`fputc` 接收 int，但实际写出的是低 8 位。',
+        '这种异或加密只适合教学，不能当作真正的安全加密。'
+      ]
+    },
+  );
+})();
+
