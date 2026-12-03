@@ -170,63 +170,136 @@ fputs("第二行\\n", fp);          // fputs 不会自动加换行`,
       id: 'file-format-io',
       category: '文件输入输出',
       title: '格式化读写：fprintf 与 fscanf',
-      tags: ['fprintf', 'fscanf', '格式化', '文本文件', '%lf'],
+      tags: ['fprintf', 'fscanf', '格式化', '文本文件', '%lf', '返回值'],
       level: 3,
-      desc: 'fprintf 像 printf 一样把格式化的文本写入文件；fscanf 像 scanf 一样从文件读。适合保存看得懂的文本数据。',
+      desc: 'fprintf 把格式化的文本写入文件，fscanf 从文件按格式读取。一个负责写，一个负责读；返回值含义完全不同，是本节重点。',
       visual: `<div class="visual-card">
   <div class="visual-head">
-    <span class="mini-label">格式符</span>
-    <h3>fprintf / fscanf 常用格式</h3>
+    <span class="mini-label">先分清方向</span>
+    <h3>fprintf 负责写，fscanf 负责读</h3>
   </div>
-  <div class="size-table-wrap">
+  <div class="unit-compare">
+    <div class="compare-card"><h4>fprintf：写文件</h4><p><b>int fprintf(FILE *fp, const char *format, ...)</b><br>返回写入的字符数；失败返回负数。</p></div>
+    <div class="compare-card"><h4>fscanf：读文件</h4><p><b>int fscanf(FILE *fp, const char *format, ...)</b><br>返回成功赋值的项数；输入失败或 EOF 返回 EOF。</p></div>
+  </div>
+  <div class="size-table-wrap" style="margin-top:14px;">
     <table class="size-table">
       <thead>
         <tr><th>类型</th><th>printf / fprintf</th><th>scanf / fscanf</th><th>备注</th></tr>
       </thead>
       <tbody>
         <tr><td>int</td><td>%d</td><td>%d</td><td>最常用</td></tr>
+        <tr><td>unsigned</td><td>%u</td><td>%u</td><td>无符号整数</td></tr>
         <tr><td>long</td><td>%ld</td><td>%ld</td><td>Windows 64 位仍是 4 字节</td></tr>
         <tr><td>long long</td><td>%lld</td><td>%lld</td><td>64 位整数</td></tr>
         <tr><td>float</td><td>%f</td><td>%f</td><td>scanf 读 float 用 %f</td></tr>
         <tr class="highlight"><td>double</td><td>%f</td><td>%lf</td><td>printf 用 %f，scanf 用 %lf</td></tr>
-        <tr><td>char</td><td>%c</td><td>%c</td><td>读单个字符</td></tr>
+        <tr><td>char</td><td>%c</td><td>%c</td><td>%c 不跳过空白字符</td></tr>
         <tr><td>字符串</td><td>%s</td><td>%s</td><td>遇到空白停止</td></tr>
         <tr><td>size_t</td><td>%zu</td><td>%zu</td><td>sizeof 的返回类型</td></tr>
+        <tr><td>十六进制</td><td>%x</td><td>%x</td><td>小写十六进制</td></tr>
       </tbody>
     </table>
   </div>
-  <div class="callout"><strong>易错：</strong>double 的输出用 %f，输入用 %lf；float 输入输出都用 %f。</div>
+  <div class="callout"><strong>一句话：</strong>fprintf 返回“写了多少个字符”，fscanf 返回“成功读到了几项”。</div>
 </div>`,
       code: `#include <stdio.h>
 
 int main(void) {
-    FILE *fp = fopen("data.txt", "w");
+    FILE *fp = fopen("scores.txt", "w");
     if (!fp) { perror("fopen"); return 1; }
 
-    fprintf(fp, "%d %s %.2f\\n", 1, "Tom", 92.5);
-    fprintf(fp, "%d %s %.2f\\n", 2, "Jerry", 88.0);
+    int n1 = fprintf(fp, "%d %s %.2f\\n", 1, "Tom", 92.5);
+    int n2 = fprintf(fp, "%d %s %.2f\\n", 2, "Jerry", 88.0);
+    printf("fprintf 返回：%d, %d\\n", n1, n2);   // 写入的字符数
     fclose(fp);
 
-    fp = fopen("data.txt", "r");
+    fp = fopen("scores.txt", "r");
     if (!fp) { perror("fopen"); return 1; }
 
-    int id;
+    int id, ret;
     char name[32];
     double score;
-    while (fscanf(fp, "%d %s %lf", &id, name, &score) == 3) {
+
+    while ((ret = fscanf(fp, "%d %s %lf", &id, name, &score)) == 3) {
         printf("%d %s %.1f\\n", id, name, score);
     }
+
+    if (ret == EOF)
+        printf("正常读到文件结尾\\n");
+    else if (ret != 3)
+        printf("格式不匹配，只成功读了 %d 项\\n", ret);
+
     fclose(fp);
     return 0;
 }`,
       tips: [
-        '`fscanf` 返回成功匹配的项数；本例中读到 3 项才继续处理。',
-        'scanf / fscanf 读 double 必须用 `%lf`；printf / fprintf 输出 double 用 `%f`。',
-        '`%s` 遇到空格就停止，不能读带空格的姓名；需要整行时用 `fgets`。',
-        '写入和读取的格式必须匹配，否则会读错或提前结束。'
+        '`fprintf` 返回写入的字符数；`fscanf` 返回成功赋值的项数，两者不要混淆。',
+        '读 double 用 `%lf`，输出 double 用 `%f`；float 输入输出都用 `%f`。',
+        '`%s` 遇到空格或换行就停止；要读带空格的一整行，用 `%[^\\n]` 或 `fgets`。',
+        '用 `while (fscanf(...) == 3)` 控制循环，比 `while (!feof(fp))` 更可靠。',
+        '`fscanf` 成功读到几项就返回几；一项都没读到且遇到文件尾返回 EOF；格式不匹配可能返回 0。',
+        '格式字符串必须和文件内容匹配；多余的空格、缺失的字段都会导致读取提前结束。'
       ]
     },
     {
+      id: 'file-fscanf-pitfalls',
+      category: '文件输入输出',
+      title: 'fprintf / fscanf 易错点与返回值',
+      tags: ['fscanf返回值', '%s', '%c', '%lf', 'feof', '格式化', '易错点'],
+      level: 3,
+      desc: 'fscanf 的返回值、空白字符和 %s / %c 的行为是考试最容易错的地方。记住：返回成功项数，%s 遇到空白就停，%c 不跳过空白。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">四个高频坑</span>
+    <h3>fscanf 到底难在哪？</h3>
+  </div>
+  <div class="size-table-wrap">
+    <table class="size-table">
+      <thead>
+        <tr><th>写法</th><th>实际行为</th><th>建议</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>fscanf(fp, "%s", name)</td><td>遇到空格 / 换行就停止</td><td>带空格用 %[^\n] 或 fgets</td></tr>
+        <tr><td>fscanf(fp, "%c", &ch)</td><td>不会跳过空白，可能读到换行</td><td>写成 " %c"</td></tr>
+        <tr><td>while (!feof(fp))</td><td>可能多读一次</td><td>用返回值 == 项数</td></tr>
+        <tr><td>fscanf(fp, "%f", &d)</td><td>double 用 %f 是错的</td><td>double 输入用 %lf</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn"><strong>返回值规则：</strong>成功读到几项就返回几；一项都没读到且遇到文件尾返回 EOF；格式不匹配可能返回 0。</div>
+</div>`,
+      code: `// 1) 读数字：用返回值控制循环
+int id;
+double score;
+while (fscanf(fp, "%d %lf", &id, &score) == 2) {
+    printf("%d %.2f\\n", id, score);
+}
+
+// 2) 读带空格的一整行（不含换行）
+char line[128];
+if (fscanf(fp, " %127[^\\n]", line) == 1) {
+    printf("line = %s\\n", line);
+}
+
+// 3) 读一个字符，跳过前面的空白
+char ch;
+if (fscanf(fp, " %c", &ch) == 1) {
+    printf("ch = %c\\n", ch);
+}
+
+// 4) 判断是正常结束还是读错误
+if (feof(fp))       printf("正常读到文件尾\\n");
+else if (ferror(fp)) perror("fscanf");`,
+      tips: [
+        '`fscanf` 返回成功赋值的项数；不要用 `while (!feof(fp))` 控制循环。',
+        '`%s` 遇到空白就停止；姓名、地址等带空格的内容要用 `fgets` 或 `%[^\\n]`。',
+        '`%c` 不会跳过空白字符；想跳过换行和空格，格式写成 `" %c"`。',
+        '`double` 输入必须用 `%lf`，`float` 输入用 `%f`；输出时 float/double 都用 `%f`。',
+        '格式不匹配时 `fscanf` 可能返回 0；如果循环条件只写 `!= EOF`，可能陷入死循环。',
+        '读字符串数组不要加 `&`：`fscanf(fp, "%s", name)`；读 int/double 要加 `&`。'
+      ]
+    },    {
       id: 'file-binary-io',
       category: '文件输入输出',
       title: '二进制块读写：fread 与 fwrite',
@@ -535,4 +608,5 @@ int main(void) {
     },
   );
 })();
+
 
