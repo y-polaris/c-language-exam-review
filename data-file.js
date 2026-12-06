@@ -606,7 +606,114 @@ int main(void) {
         '这种异或加密只适合教学，不能当作真正的安全加密。'
       ]
     },
+    {
+      id: 'file-functions-reference',
+      category: '文件输入输出',
+      title: '文件 I/O 函数总表与注意事项',
+      tags: ['文件函数', 'fopen', 'fclose', 'fgetc', 'fgets', 'fprintf', 'fscanf', 'fread', 'fwrite', 'fseek', 'feof', 'ferror'],
+      level: 3,
+      desc: '把文件操作函数按“打开、读写、定位、状态、管理”分类整理。考前看这一页，能快速判断该用哪个函数、返回值和易错点。',
+      visual: `<div class="visual-card">
+  <div class="visual-head">
+    <span class="mini-label">函数地图</span>
+    <h3>文件操作常用函数总表</h3>
+  </div>
+  <div class="seek-grid">
+    <div class="formula-card"><span>打开 / 关闭</span><b>fopen · fclose</b></div>
+    <div class="formula-card"><span>字符读写</span><b>fgetc · fputc</b></div>
+    <div class="formula-card"><span>行 / 格式化</span><b>fgets · fprintf</b></div>
+    <div class="formula-card"><span>二进制块</span><b>fread · fwrite</b></div>
+    <div class="formula-card"><span>定位 / 状态</span><b>fseek · feof</b></div>
+    <div class="formula-card"><span>文件管理</span><b>remove · rename</b></div>
+  </div>
+  <div class="size-table-wrap" style="margin-top:14px;">
+    <table class="size-table file-func-table">
+      <thead>
+        <tr><th>分类</th><th>函数</th><th>作用</th><th>返回值 / 注意点</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>打开 / 关闭</td><td><code>fopen</code></td><td>打开文件</td><td>失败返回 <code>NULL</code>，必须判断</td></tr>
+        <tr><td>打开 / 关闭</td><td><code>fclose</code></td><td>关闭文件</td><td>成功返回 0，失败返回 <code>EOF</code></td></tr>
+        <tr><td>打开 / 关闭</td><td><code>freopen</code></td><td>重定向一个流</td><td>失败返回 <code>NULL</code>（了解）</td></tr>
+        <tr><td>字符</td><td><code>fgetc</code></td><td>读一个字符</td><td>返回 <code>int</code>；文件尾或错误返回 <code>EOF</code></td></tr>
+        <tr><td>字符</td><td><code>fputc</code></td><td>写一个字符</td><td>成功返回写入的字符，失败返回 <code>EOF</code></td></tr>
+        <tr><td>字符</td><td><code>getc</code> / <code>putc</code></td><td>字符读写</td><td>类似 fgetc / fputc，可能是宏</td></tr>
+        <tr><td>字符</td><td><code>getchar</code> / <code>putchar</code></td><td>标准输入 / 输出</td><td>等价于 stdin / stdout 版本</td></tr>
+        <tr><td>字符</td><td><code>ungetc</code></td><td>退回一个字符</td><td>成功返回 c，失败返回 <code>EOF</code>；只保证退 1 个</td></tr>
+        <tr><td>行</td><td><code>fgets</code></td><td>读一行</td><td>成功返回 s，文件尾 / 错误返回 <code>NULL</code>；保留换行</td></tr>
+        <tr><td>行</td><td><code>fputs</code></td><td>写字符串</td><td>成功返回非负值，失败返回 <code>EOF</code>；不自动加换行</td></tr>
+        <tr><td>行</td><td><code>puts</code></td><td>输出字符串到 stdout</td><td>自动追加换行；成功返回非负值</td></tr>
+        <tr><td>格式化</td><td><code>fprintf</code></td><td>格式化写入文件</td><td>返回写入的字符数；失败返回负数</td></tr>
+        <tr><td>格式化</td><td><code>fscanf</code></td><td>格式化读取文件</td><td>返回成功赋值的项数；输入失败 / 文件尾返回 <code>EOF</code></td></tr>
+        <tr><td>格式化</td><td><code>sprintf</code></td><td>格式化写入字符串</td><td>不检查长度，可能溢出，不推荐</td></tr>
+        <tr><td>格式化</td><td><code>snprintf</code></td><td>安全地格式化写入字符串</td><td>返回“本应写入”的长度；可能大于缓冲区表示截断</td></tr>
+        <tr><td>格式化</td><td><code>sscanf</code></td><td>从字符串按格式读取</td><td>返回成功项数；常用于解析一行文本</td></tr>
+        <tr><td>二进制</td><td><code>fread</code></td><td>按块读</td><td>返回实际读到的块数；可能小于请求块数</td></tr>
+        <tr><td>二进制</td><td><code>fwrite</code></td><td>按块写</td><td>返回实际写入的块数；必须检查是否等于请求值</td></tr>
+        <tr><td>定位</td><td><code>fseek</code></td><td>移动文件位置</td><td>成功返回 0，失败返回非 0</td></tr>
+        <tr><td>定位</td><td><code>ftell</code></td><td>取得当前位置</td><td>失败返回 -1L；求文件大小时常用</td></tr>
+        <tr><td>定位</td><td><code>rewind</code></td><td>回到文件开头</td><td>无返回值；同时清除错误标志</td></tr>
+        <tr><td>定位</td><td><code>fgetpos</code> / <code>fsetpos</code></td><td>获取 / 设置位置</td><td>成功返回 0；使用 <code>fpos_t</code> 保存位置</td></tr>
+        <tr><td>状态</td><td><code>feof</code></td><td>判断文件结束标志</td><td>只有读到文件尾之后才为真</td></tr>
+        <tr><td>状态</td><td><code>ferror</code></td><td>判断错误标志</td><td>发生读写错误时返回非 0</td></tr>
+        <tr><td>状态</td><td><code>clearerr</code></td><td>清除 EOF / 错误标志</td><td>无返回值；常与 feof / ferror 配合</td></tr>
+        <tr><td>状态</td><td><code>fflush</code></td><td>刷新输出缓冲区</td><td>成功返回 0；只对输出流有标准定义</td></tr>
+        <tr><td>管理</td><td><code>remove</code></td><td>删除文件</td><td>成功返回 0，失败返回非 0</td></tr>
+        <tr><td>管理</td><td><code>rename</code></td><td>重命名 / 移动文件</td><td>成功返回 0，失败返回非 0</td></tr>
+        <tr><td>管理</td><td><code>tmpfile</code></td><td>创建临时二进制文件</td><td>成功返回文件指针；关闭或程序结束时自动删除</td></tr>
+        <tr><td>管理</td><td><code>tmpnam</code></td><td>生成临时文件名</td><td>不安全，不推荐使用（了解）</td></tr>
+        <tr><td>管理</td><td><code>perror</code></td><td>输出错误信息</td><td>输出到 stderr，常放在 fopen 失败后</td></tr>
+        <tr><td>缓冲区</td><td><code>setvbuf</code> / <code>setbuf</code></td><td>设置缓冲区</td><td>一般在打开文件后、读写前调用（了解）</td></tr>
+        <tr><td>标准流</td><td><code>stdin</code> / <code>stdout</code> / <code>stderr</code></td><td>标准输入 / 输出 / 错误流</td><td>程序启动时自动打开，通常不需要手动关闭</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><strong>考试最常考：</strong>fopen / fclose、fgetc / fputc、fgets / fputs、fprintf / fscanf、fread / fwrite、fseek / ftell、feof / ferror。</div>
+</div>`,
+      code: `#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    FILE *fp = fopen("data.txt", "r");
+    if (fp == NULL) {
+        perror("fopen");
+        return EXIT_FAILURE;
+    }
+
+    char line[256];
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        fputs(line, stdout);
+    }
+
+    if (ferror(fp)) {
+        perror("read");
+    }
+
+    if (fclose(fp) == EOF) {
+        perror("fclose");
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}`,
+      tips: [
+        '`fopen` 失败返回 NULL，必须判断；`fclose` 结束前必须调用，成功返回 0。',
+        '`fgetc` 返回 int，不要用 char 接收；`EOF` 通常是 -1。',
+        '`fgets(buf, n, fp)` 最多读 n-1 个字符，会保留换行符，并自动补 `\\0`。',
+        '`fscanf` 要检查返回的项数；读 double 用 `%lf`，`%s` 遇空白停止，`%c` 不跳过空白。',
+        '`fread` / `fwrite` 返回实际读写的块数，必须和期望值比较。',
+        '二进制文件用 `rb` / `wb`；文本模式在 Windows 下会转换换行符。',
+        '`fseek` / `ftell` 在二进制模式下定位更可靠；文本模式的字节偏移不一定可移植。',
+        '不要用 `while (!feof(fp))` 控制循环；用读函数的返回值判断结束。',
+        '`fflush` 只对输出流有标准定义，不要写 `fflush(stdin)`。',
+        '`gets` 和 `sprintf` 不安全，分别用 `fgets` 和 `snprintf` 代替。',
+        '`remove` / `rename` 成功返回 0；`tmpfile` 创建的临时文件会自动删除。',
+        '`ferror` 判断读写错误，`feof` 只表示文件结束，两者不要混用。'
+      ]
+    },
   );
 })();
+
+
 
 
